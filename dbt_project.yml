@@ -1,0 +1,45 @@
+name: 'inoreader_digest'
+version: '1.0.0'
+config-version: 2
+
+profile: 'inoreader_digest'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+vars:
+  # Each email covers everything since the previous email (Mon/Wed/Fri).
+  digest_first_run_lookback_hours: 72   # first email ever: Fri → Mon gap
+  digest_max_lookback_hours: 168        # safety cap if runs were missed
+  digest_max_articles_per_section: 10
+
+models:
+  inoreader_digest:
+
+    staging:
+      +materialized: view
+
+    intermediate:
+      +materialized: view
+
+    marts:
+      +materialized: table
+
+    data_quality:
+      +materialized: view
+
+seeds:
+  inoreader_digest:
+    digest_keywords:
+      +column_types:
+        dsc_section_name: varchar
+        dsc_keyword: varchar
+        dsc_rule_type: varchar

@@ -1,0 +1,9 @@
+# Safe to commit: DuckDB is a local file with no username or password.
+# dbt finds this file because it sits in the project folder.
+inoreader_digest:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', 'data/inoreader_digest.duckdb') }}"
+      threads: 4

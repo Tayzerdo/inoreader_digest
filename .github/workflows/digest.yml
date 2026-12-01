@@ -1,0 +1,89 @@
+name: Inoreader digest (Mon/Wed/Fri)
+
+on:
+  schedule:
+    - cron: "17 7 * * 1,3,5"   # Mon, Wed, Fri at 07:17 UTC (07:17 Lisbon in winter, 08:17 in summer)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build the digest preview without sending the email"
+        type: boolean
+        default: false
+
+concurrency:
+  group: inoreader-digest
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DUCKDB_PATH: data/inoreader_digest.duckdb
+      SUMMARY_LANGUAGE: ${{ vars.SUMMARY_LANGUAGE || 'English' }}
+      SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.gmail.com' }}
+      SMTP_PORT: ${{ vars.SMTP_PORT || '465' }}
+      INOREADER_APP_ID: ${{ secrets.INOREADER_APP_ID }}
+      INOREADER_APP_KEY: ${{ secrets.INOREADER_APP_KEY }}
+      INOREADER_REFRESH_TOKEN: ${{ secrets.INOREADER_REFRESH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      EMAIL_TO: ${{ secrets.EMAIL_TO }}
+      GH_SECRETS_PAT: ${{ secrets.GH_SECRETS_PAT }}   # optional, see README
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Check secrets
+        run: |
+          missing=""
+          for s in INOREADER_APP_ID INOREADER_APP_KEY INOREADER_REFRESH_TOKEN SMTP_USER SMTP_PASSWORD EMAIL_TO; do
+            [ -n "${!s}" ] || missing="$missing $s"
+          done
+          [ -z "$missing" ] || { echo "::error::Missing repository secrets:$missing"; exit 1; }
+          [ -n "$GH_SECRETS_PAT" ] || echo "::warning::GH_SECRETS_PAT not set: if Inoreader rotates the refresh token, the next run will fail to log in."
+          [ -n "$ANTHROPIC_API_KEY" ] || echo "::notice::ANTHROPIC_API_KEY not set: emails use excerpts instead of Claude summaries."
+
+      # DuckDB file persists between runs through the Actions cache (no data in git).
+      - name: Restore DuckDB
+        uses: actions/cache/restore@v4
+        with:
+          path: data/inoreader_digest.duckdb
+          key: duckdb-${{ github.run_id }}
+          restore-keys: duckdb-
+
+      - name: Run pipeline
+        run: bash run_pipeline.sh ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: Save DuckDB
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/inoreader_digest.duckdb
+          key: duckdb-${{ github.run_id }}
+
+      - name: Upload preview
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: digest-preview
+          path: data/digest_preview.html
+          retention-days: 3
+
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r requirements.txt pytest && pytest -q python_tests

@@ -1,0 +1,68 @@
+version: 2
+
+models:
+  - name: stg_inoreader_articles
+    description: "Cleaned articles. Grain: article × stream."
+    columns:
+      - name: cod_article_id
+        data_tests: [not_null]
+      - name: cod_stream_id
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_article_id, cod_stream_id]
+
+  - name: stg_inoreader_tags
+    description: "Current folders and tags. Tags are the email sections."
+    columns:
+      - name: cod_stream_id
+        data_tests: [unique, not_null]
+      - name: dsc_tag_name
+        data_tests: [not_null]
+
+  - name: stg_seed_digest_keywords
+    columns:
+      - name: dsc_rule_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['include', 'exclude']
+
+  - name: int_article_selection
+    description: "Filter decision per article and section."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_article_id, dsc_section_name]
+
+  - name: fct_article_selection
+    description: "Every article × section with keyword hits, selection flag and delivery status."
+    columns:
+      - name: cod_article_id
+        data_tests: [not_null]
+      - name: is_selected
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_article_id, dsc_section_name]
+
+  - name: dim_feeds
+    columns:
+      - name: cod_feed_id
+        data_tests: [unique, not_null]
+
+  - name: fct_digest_deliveries
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_run_id, cod_article_id]
+
+  - name: mart_digest_pending
+    description: "Articles for the next email. Read by delivery/send_digest.py."
+    columns:
+      - name: cod_article_id
+        data_tests: [unique, not_null]
+      - name: dsc_article_url
+        data_tests: [not_null]

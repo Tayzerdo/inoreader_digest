@@ -1,0 +1,24 @@
+version: 2
+
+sources:
+  - name: inoreader_raw
+    schema: raw
+    description: "Raw data loaded by the Python ingestion and delivery scripts."
+
+    tables:
+      - name: articles
+        description: "One row per article per Inoreader stream it was fetched from."
+        loaded_at_field: loaded_at
+        freshness:
+          warn_after: {count: 26, period: hour}
+
+      - name: inoreader_tags
+        description: >
+          Snapshot of the account's folders and tags, replaced on every run.
+          Each tag (assigned by an Inoreader rule) is one email section.
+
+      - name: article_summaries
+        description: "Article summaries generated at send time (Claude or excerpt fallback)."
+
+      - name: digest_deliveries
+        description: "Log of every article emailed, per section and run."

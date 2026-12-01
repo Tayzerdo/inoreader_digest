@@ -1,0 +1,28 @@
+# dbt compiled files & packages
+target/
+dbt_packages/
+logs/
+
+# DuckDB database files and outputs
+*.duckdb
+*.duckdb.wal
+data/*
+!data/.gitkeep
+
+# Secrets: never commit. Real secrets live in ~/.config/inoreader_digest/secrets.env
+.env
+*.env
+secrets*
+!secrets.env.example
+*.pem
+*token*.json
+
+# OS, editor & Python
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# dbt anonymous user id (created next to profiles.yml)
+.user.yml
