@@ -55,6 +55,16 @@ def test_secrets_file_location_order(tmp_path, monkeypatch):
     assert config.secrets_file() == info / "secrets.env"
 
 
+def test_failed_secret_update_does_not_crash(monkeypatch, capsys):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GH_SECRETS_PAT", "x")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "me/repo")
+    fake = types.SimpleNamespace(returncode=1, stderr="HTTP 403: Resource not accessible")
+    monkeypatch.setattr(config.subprocess, "run", lambda *a, **k: fake)
+    config.persist_rotated_refresh_token("new")  # must not raise
+    assert "::error::" in capsys.readouterr().out
+
+
 def test_item_to_row_matches_raw_columns():
     item = {"id": "tag:1", "title": "T", "canonical": [{"href": "https://u"}],
             "origin": {"streamId": "feed/x", "title": "Feed", "htmlUrl": "https://f"},

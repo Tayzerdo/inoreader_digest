@@ -115,12 +115,23 @@ def persist_rotated_refresh_token(token: str) -> None:
             )
             return
         # Token goes through stdin, never the command line or logs.
-        subprocess.run(
+        result = subprocess.run(
             ["gh", "secret", "set", "INOREADER_REFRESH_TOKEN", "--repo", repo],
-            input=token, text=True, check=True, env={**os.environ, "GH_TOKEN": pat},
-            stdout=subprocess.DEVNULL,
+            input=token, text=True, env={**os.environ, "GH_TOKEN": pat},
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
         )
-        log.info("Updated the INOREADER_REFRESH_TOKEN GitHub secret.")
+        if result.returncode == 0:
+            log.info("Updated the INOREADER_REFRESH_TOKEN GitHub secret.")
+            return
+        # Don't kill the digest: this run already has a valid access token.
+        # "::error::" shows as a red annotation on the GitHub run page.
+        print(
+            "::error::Could not save the rotated Inoreader refresh token "
+            f"({result.stderr.strip()[:200]}). Give GH_SECRETS_PAT 'Secrets: Read and write' "
+            "on this repo, then run scripts/get_refresh_token.py and "
+            "scripts/push_github_secrets.sh locally.",
+            flush=True,
+        )
     else:
         path = save_secret("INOREADER_REFRESH_TOKEN", token)
         log.info("Saved the rotated refresh token to %s", path)
