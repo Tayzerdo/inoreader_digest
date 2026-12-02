@@ -146,7 +146,7 @@ gh secret set GH_SECRETS_PAT --repo <your-user>/inoreader_digest   # paste the t
 
 `GH_SECRETS_PAT` is a fine-grained personal access token limited to this repository with **Secrets: read and write**. Inoreader rotates the refresh token on use; this lets the workflow save the new one back to the `INOREADER_REFRESH_TOKEN` secret. Without it, the stored token can go stale after a run.
 
-Then: **Actions → Inoreader digest (Mon/Wed/Fri) → Run workflow** with *dry_run* ticked, and download the `digest-preview` artifact. After that it runs every Monday, Wednesday and Friday at 07:17 UTC (07:17 Lisbon in winter, 08:17 in summer).
+Then: **Actions → Inoreader digest (Mon/Wed/Fri) → Run workflow** with *dry_run* ticked, and download the `digest-preview` artifact. After that it runs every Monday, Wednesday and Friday at 07:17 Lisbon time all year (the schedule uses `timezone: "Europe/Lisbon"`, so daylight saving is handled automatically).
 
 Optional repository variables: `SUMMARY_LANGUAGE` (e.g. `Portuguese`), `SMTP_HOST`, `SMTP_PORT`.
 
