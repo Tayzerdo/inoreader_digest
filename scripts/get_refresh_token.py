@@ -47,7 +47,7 @@ class CallbackHandler(http.server.BaseHTTPRequestHandler):
 
 auth_url = "https://www.inoreader.com/oauth2/auth?" + urllib.parse.urlencode({
     "client_id": APP_ID, "redirect_uri": REDIRECT_URI,
-    "response_type": "code", "scope": "read", "state": STATE,
+    "response_type": "code", "scope": "read write", "state": STATE,  # write: feed sync
 })
 print("Opening Inoreader to authorize this app…")
 webbrowser.open(auth_url)

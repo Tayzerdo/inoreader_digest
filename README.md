@@ -6,7 +6,7 @@ A pipeline that emails me a digest every **Monday, Wednesday and Friday**. Inore
 
 ### Tech Stack
 
-- **Python** — Inoreader API extraction (OAuth 2.0), summaries and email delivery
+- **Python** — Inoreader API extraction (OAuth 2.0), feed management from a CSV, summaries and email delivery
 - **DuckDB** — local warehouse (`raw` schema + dbt models)
 - **dbt** — filtering logic, modeling and data quality tests
 - **GitHub Actions** — Mon/Wed/Fri orchestration, secrets management and CI
@@ -122,7 +122,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 # 1. Inoreader → Preferences → Developer: set the redirect URI to
-#    http://localhost:8765/callback  (scope: read-only is enough)
+#    http://localhost:8765/callback  (scope: read and write; write is only used by the feed sync)
 
 # 2. Fill in ../info/Inoreader/secrets.env (App ID, App Key, email settings)
 
@@ -156,6 +156,31 @@ The DuckDB file persists between runs through the GitHub Actions cache, so no ar
 
 ---
 
+## Manage your feeds from one CSV
+
+With Inoreader Pro you can manage every subscription from one file, [`seeds/feed_list.csv`](seeds/feed_list.csv), instead of clicking through the Inoreader app. Each row is one feed (title, folders, URLs, newest item, unread count) and the `dsc_action` column says what to change:
+
+| `dsc_action` | What happens in Inoreader |
+|---|---|
+| `add` | subscribes to `dsc_feed_url` with your title, in `dsc_folders` (several folders separated by `;`; new folders are created) |
+| `modify` | makes the feed's title and folders match the row |
+| `remove` | unsubscribes, and the row is deleted from the CSV |
+| *(blank)* | nothing |
+
+```bash
+python -m ingestion.feed_list            # 1. export your current feeds to seeds/feed_list.csv
+# 2. edit the CSV: set dsc_action on the rows to change, add new rows with dsc_action=add
+python -m ingestion.feed_sync            # 3. dry run: prints the plan, changes nothing
+python -m ingestion.feed_sync --apply    # 4. apply it, then refresh the CSV from Inoreader
+```
+
+- **Safe to stop and resume.** The CSV is saved after every change, so if Inoreader's daily write limit stops a run, run the same command again the next day to finish.
+- **Your notes are kept.** A refresh updates the live columns and keeps `dsc_notes`, `dsc_verification_status` and any pending action.
+- **Quota.** The export uses 2 read requests. The sync uses 1 read request plus one write per changed feed. A 133-feed reorganisation (18 removed, 15 moved, 100 added) ran in about 3 minutes.
+- **Needs the `read write` scope**, which `scripts/get_refresh_token.py` requests. If you authorised before this was added, run it once more.
+
+---
+
 ## Project Structure
 
 ```text
@@ -163,7 +188,7 @@ inoreader_digest/
 ├── .github/workflows/digest.yml
 ├── data/                 # local DuckDB + preview (git-ignored)
 ├── delivery/             # summaries + email
-├── ingestion/            # Inoreader API → raw schema
+├── ingestion/            # Inoreader API → raw schema; feed_list / feed_sync for the CSV
 ├── macros/
 ├── models/
 │   ├── staging/
@@ -172,7 +197,7 @@ inoreader_digest/
 │   └── data_quality/
 ├── python_tests/
 ├── scripts/              # secrets setup, OAuth login, GitHub secrets upload
-├── seeds/                # optional extra keyword rules
+├── seeds/                # feed_list.csv (your feeds) + optional extra keyword rules
 ├── tests/                # dbt singular tests
 ├── dbt_project.yml
 ├── profiles.yml          # DuckDB path only, no credentials

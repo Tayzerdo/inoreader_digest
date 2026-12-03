@@ -24,8 +24,12 @@ class StreamNotFound(Exception):
 
 
 def normalize_stream_id(stream_id: str) -> str:
-    """user/1005063542/label/X -> user/-/label/X ('-' = logged-in user; keeps the id out of git)."""
+    """user/1000000001/label/X -> user/-/label/X ('-' = logged-in user; keeps the id out of git)."""
     return re.sub(r"^user/\d+/", "user/-/", stream_id or "")
+
+
+class RateLimited(Exception):
+    """Inoreader's daily request quota is used up; try again after the reset."""
 
 
 class InoreaderClient:
@@ -80,6 +84,37 @@ class InoreaderClient:
         resp.raise_for_status()
         return resp.json()
 
+    def _post(self, path: str, params: list[tuple[str, str]]) -> None:
+        """Write call (zone 2). `params` is a list of pairs so keys like 'a' can repeat."""
+        if time.time() >= self._expires_at:
+            self.authenticate()
+        resp = self.session.post(f"{BASE_URL}/reader/api/0/{path}", data=params, timeout=self.timeout)
+        used, limit = resp.headers.get("X-Reader-Zone2-Usage"), resp.headers.get("X-Reader-Zone2-Limit")
+        if used and limit:
+            log.info("Inoreader write quota used today: %s/%s", used, limit)
+        if resp.status_code == 429:
+            raise RateLimited("Inoreader daily write limit reached")
+        if resp.status_code in (401, 403):
+            raise SystemExit(
+                f"Inoreader refused the write ({resp.status_code}). The refresh token needs the "
+                "'write' scope: run python scripts/get_refresh_token.py again."
+            )
+        resp.raise_for_status()
+
+    def subscriptions(self) -> list[dict]:
+        """Raw subscription list: id, title, categories (folders), url, htmlUrl, ..."""
+        return self._get(f"{BASE_URL}/reader/api/0/subscription/list", {}).get("subscriptions", [])
+
+    def edit_subscription(self, action: str, feed_id: str, title: str | None = None,
+                          add_folders: list[str] = (), remove_folders: list[str] = ()) -> None:
+        """action: 'subscribe', 'edit' or 'unsubscribe'. Folders are plain names."""
+        params = [("ac", action), ("s", feed_id)]
+        if title:
+            params.append(("t", title))
+        params += [("a", f"user/-/label/{f}") for f in add_folders]
+        params += [("r", f"user/-/label/{f}") for f in remove_folders]
+        self._post("subscription/edit", params)
+
     def list_tags(self) -> list[dict]:
         """Folders and tags in the account, in Inoreader's order (1 API request)."""
         data = self._get(f"{BASE_URL}/reader/api/0/tag/list", {"types": 1})
@@ -99,8 +134,7 @@ class InoreaderClient:
     def list_streams(self) -> list[tuple[str, str]]:
         """(stream_id, kind) for every folder, tag and subscribed feed in the account."""
         out = [(t["stream_id"], t["type"]) for t in self.list_tags()]
-        subs = self._get(f"{BASE_URL}/reader/api/0/subscription/list", {})
-        for s in subs.get("subscriptions", []):
+        for s in self.subscriptions():
             out.append((s.get("id", ""), f"feed: {s.get('title', '')}"))
         return out
 

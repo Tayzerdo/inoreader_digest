@@ -82,10 +82,10 @@ def test_list_tags_parses_api_and_hides_user_id(monkeypatch):
     monkeypatch.setenv("INOREADER_REFRESH_TOKEN", "x")
     client = InoreaderClient()
     monkeypatch.setattr(client, "_get", lambda url, params: {"tags": [
-        {"id": "user/1005063542/state/com.google/starred"},
-        {"id": "user/1005063542/label/Solar", "type": "folder"},
-        {"id": "user/1005063542/label/Data & Analytics", "type": "tag"},
-        {"id": "user/1005063542/label/EV & Mobility", "type": "tag"},
+        {"id": "user/1000000001/state/com.google/starred"},
+        {"id": "user/1000000001/label/Solar", "type": "folder"},
+        {"id": "user/1000000001/label/Data & Analytics", "type": "tag"},
+        {"id": "user/1000000001/label/EV & Mobility", "type": "tag"},
     ]})
     tags = client.list_tags()
     assert [t["name"] for t in tags] == ["Solar", "Data & Analytics", "EV & Mobility"]
