@@ -83,15 +83,19 @@ def merge(live: list[dict], existing: list[dict]) -> list[dict]:
     - live feed with a pending action in the CSV: keep the CSV row, refresh only the stats
     - live feed without one: live values, plus the CSV's notes/status
     - CSV row not in Inoreader: kept only while its action is 'add' (not uploaded yet)
-    Rows are matched on feed id, then on feed URL (Inoreader may rewrite the id on subscribe).
+    Rows are matched on feed id, then feed URL, then title: Inoreader may store a feed
+    under a different URL than the one subscribed to (redirects, http -> https).
     """
     by_id = {r.get("dsc_feed_id"): r for r in existing if r.get("dsc_feed_id")}
     by_url = {r.get("dsc_feed_url"): r for r in existing if r.get("dsc_feed_url")}
+    by_title = {r.get("dsc_feed_title", "").strip().casefold(): r
+                for r in existing if r.get("dsc_feed_title")}
     used: set[int] = set()
     out = []
     for row in live:
-        old = by_id.get(row["dsc_feed_id"]) or by_url.get(row["dsc_feed_url"])
-        if old is None:
+        old = (by_id.get(row["dsc_feed_id"]) or by_url.get(row["dsc_feed_url"])
+               or by_title.get(row["dsc_feed_title"].strip().casefold()))
+        if old is None or id(old) in used:
             out.append({**{c: "" for c in USER_COLUMNS}, **row})
             continue
         used.add(id(old))
