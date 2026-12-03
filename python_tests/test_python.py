@@ -96,9 +96,9 @@ def test_list_tags_parses_api_and_hides_user_id(monkeypatch):
 
 def test_render_escapes_and_links():
     text, html = render({"S": [{"title": "<b>x</b>", "source": "F", "url": "https://a",
-                               "summary": "a & b", "keywords": "dbt"}]}, "Digest")
+                               "summary": "a & b"}]}, "Digest")
     assert "&lt;b&gt;" in html and "a &amp; b" in html and "Read full article" in html
-    assert "https://a" in text and "matched: dbt" in text
+    assert "https://a" in text
 
 
 def test_render_shows_send_window():

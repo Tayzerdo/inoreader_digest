@@ -1,15 +1,9 @@
 version: 2
 
 seeds:
-  - name: digest_keywords
+  - name: feed_list
     description: >
-      OPTIONAL extra keyword rules per section (section name = Inoreader tag name).
-      Empty by default: Inoreader rules already decide what is tagged. An article is
-      selected when it matches at least one include rule (or the section has none)
-      and no exclude rule.
-    columns:
-      - name: dsc_rule_type
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: ['include', 'exclude']
+      Every Inoreader subscription. Refreshed by `python -m ingestion.feed_list`;
+      the dsc_action column (add / modify / remove) is applied by
+      `python -m ingestion.feed_sync`. Not used by the digest models, and
+      deliberately untested so a typo here can never block the email.

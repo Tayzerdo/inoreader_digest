@@ -1,8 +1,8 @@
--- Grain: one article per section. Analytical history of every filter decision and delivery.
+-- Grain: one article per section. Every article an Inoreader rule tagged, and whether it was emailed.
 WITH selection AS (
 
     SELECT *
-    FROM {{ ref('int_article_selection') }}
+    FROM {{ ref('int_article_sections') }}
 
 ), deliveries AS (
 
@@ -22,11 +22,6 @@ SELECT
     S.dsc_article_url,
     S.dtm_published,
     S.dtm_crawled,
-    S.num_include_hits,
-    S.num_exclude_hits,
-    S.dsc_matched_keywords,
-    S.dsc_excluded_by,
-    S.is_selected,
     D.dtm_first_sent,
     D.cod_article_id IS NOT NULL AS is_delivered
 FROM selection AS S

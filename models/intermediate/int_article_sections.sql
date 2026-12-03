@@ -28,8 +28,7 @@ SELECT
     A.dsc_article_url,
     A.dsc_content_text,
     A.dtm_published,
-    A.dtm_crawled,
-    lower(coalesce(A.dsc_title, '') || ' ' || coalesce(A.dsc_content_text, '')) AS dsc_search_text
+    A.dtm_crawled
 FROM articles AS A
 INNER JOIN section_streams AS S
     ON A.cod_stream_id = S.cod_stream_id
