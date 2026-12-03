@@ -24,7 +24,7 @@ class StreamNotFound(Exception):
 
 
 def normalize_stream_id(stream_id: str) -> str:
-    """user/1005063542/label/X -> user/-/label/X ('-' = logged-in user; keeps the id out of git)."""
+    """user/1000000001/label/X -> user/-/label/X ('-' = logged-in user; keeps the id out of git)."""
     return re.sub(r"^user/\d+/", "user/-/", stream_id or "")
 
 
