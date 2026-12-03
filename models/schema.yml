@@ -21,27 +21,17 @@ models:
       - name: dsc_tag_name
         data_tests: [not_null]
 
-  - name: stg_seed_digest_keywords
-    columns:
-      - name: dsc_rule_type
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: ['include', 'exclude']
-
-  - name: int_article_selection
-    description: "Filter decision per article and section."
+  - name: int_article_sections
+    description: "Every article per digest section (Inoreader rule tag)."
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [cod_article_id, dsc_section_name]
 
   - name: fct_article_selection
-    description: "Every article × section with keyword hits, selection flag and delivery status."
+    description: "Every article × section with its delivery status."
     columns:
       - name: cod_article_id
-        data_tests: [not_null]
-      - name: is_selected
         data_tests: [not_null]
     data_tests:
       - dbt_utils.unique_combination_of_columns:

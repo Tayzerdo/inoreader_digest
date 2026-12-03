@@ -5,11 +5,9 @@ config-version: 2
 profile: 'inoreader_digest'
 
 model-paths: ["models"]
-analysis-paths: ["analyses"]
 test-paths: ["tests"]
 seed-paths: ["seeds"]
 macro-paths: ["macros"]
-snapshot-paths: ["snapshots"]
 
 clean-targets:
   - "target"
@@ -38,8 +36,6 @@ models:
 
 seeds:
   inoreader_digest:
-    digest_keywords:
+    feed_list:
       +column_types:
-        dsc_section_name: varchar
-        dsc_keyword: varchar
-        dsc_rule_type: varchar
+        qty_unread: integer

@@ -60,7 +60,7 @@ If there is no `info` folder, the project falls back to `~/.config/inoreader_dig
 - `scripts/get_refresh_token.py` runs the OAuth login and saves the refresh token into that file. It never prints it.
 - `scripts/push_github_secrets.sh` uploads the file's values to GitHub secrets with the `gh` CLI.
 - `.gitignore` also blocks `.env`, `secrets*` and token files, as a second guard.
-- The Inoreader app only requests the `read` scope.
+- The Inoreader app requests the `read write` scope. Write is used only by the feed sync (`ingestion/feed_sync.py`); the digest itself only reads.
 - If Inoreader rotates the refresh token, it is saved back automatically (locally to the file; in CI to the GitHub secret when the optional `GH_SECRETS_PAT` is set).
 
 ---
@@ -75,9 +75,7 @@ Inoreader is the single place to configure the digest:
 2. The rule's action **Assign tag** labels the matches, ideally with the same name as the rule.
 3. Every run reads the account's tags from the API (`raw.inoreader_tags`), and **each tag becomes an email section**, in Inoreader's tag order.
 
-Creating, renaming or deleting a rule tag changes the email on the next run, with no code or seed edits. Folders are ignored; only tags count.
-
-Optional: `seeds/digest_keywords.csv` can add extra `include` / `exclude` keywords per section (section name = tag name). It is empty by default.
+Creating, renaming or deleting a rule tag changes the email on the next run, with no code or seed edits. Folders are ignored; only tags count. All filtering happens in Inoreader: whatever a rule tags is a candidate for the email.
 
 ### Models
 
@@ -85,20 +83,16 @@ Optional: `seeds/digest_keywords.csv` can add extra `include` / `exclude` keywor
 | --- | --- | --- |
 | staging | `stg_inoreader_articles` | article × stream |
 | staging | `stg_inoreader_tags` | folder or tag (tags = sections) |
-| staging | `stg_inoreader_article_summaries`, `stg_inoreader_digest_deliveries`, `stg_seed_digest_keywords` | source rows, cleaned |
+| staging | `stg_inoreader_article_summaries`, `stg_inoreader_digest_deliveries` | source rows, cleaned |
 | intermediate | `int_article_sections` | article × section |
-| intermediate | `int_article_keyword_matches` | article × section × matched keyword |
-| intermediate | `int_article_selection` | article × section, with `is_selected` |
 | marts | `fct_article_selection` | article × section, with delivery status |
 | marts | `fct_digest_deliveries` | article × run |
 | marts | `dim_feeds` | feed |
 | marts | `mart_digest_pending` | article to send next |
 
-**Selection rule:** an article is selected when it matches at least one `include` keyword (or the section has none) and no `exclude` keyword. Matching is case-insensitive and whole-word, so `ai` does not match `rain`.
-
 **Send window:** each email covers everything that reached Inoreader **since the previous email** (with a 1-hour overlap; the delivery log prevents repeats). On the Mon/Wed/Fri schedule that is about 72 hours on Monday and 48 hours on Wednesday and Friday. The first email looks back `digest_first_run_lookback_hours` (72); missed runs are capped at `digest_max_lookback_hours` (168). The email header shows the exact window.
 
-**Pending rule:** selected, never delivered, inside the send window, only in its highest-priority section, and at most `digest_max_articles_per_section` per section.
+**Pending rule:** tagged by an Inoreader rule, never delivered, inside the send window, only in its highest-priority section, and at most `digest_max_articles_per_section` per section (newest first).
 
 ---
 
@@ -106,9 +100,8 @@ Optional: `seeds/digest_keywords.csv` can add extra `include` / `exclude` keywor
 
 - Unique and not-null keys on every staging and mart model.
 - `dq_assert_pending_not_already_delivered`: an article is never emailed twice.
-- `dq_assert_pending_has_no_excluded_keywords`: exclude rules always win.
 - `dq_assert_pending_respects_section_limit`: the per-section cap holds.
-- `dq_section_selection_rate`, `dq_feed_freshness`: monitoring views for tuning keywords and spotting dead feeds.
+- `dq_feed_freshness`: monitoring view for spotting dead feeds.
 - Source freshness on `raw.articles` (warns after 26 hours).
 
 ---
@@ -197,7 +190,7 @@ inoreader_digest/
 │   └── data_quality/
 ├── python_tests/
 ├── scripts/              # secrets setup, OAuth login, GitHub secrets upload
-├── seeds/                # feed_list.csv (your feeds) + optional extra keyword rules
+├── seeds/                # feed_list.csv: your Inoreader feeds (see above)
 ├── tests/                # dbt singular tests
 ├── dbt_project.yml
 ├── profiles.yml          # DuckDB path only, no credentials
@@ -210,6 +203,5 @@ inoreader_digest/
 
 ### Backlog
 
-- Tableau dashboard on `fct_article_selection` (articles per feed, keyword hit rates, delivery history).
-- LLM-based relevance scoring as a second filter after the keyword rules.
-- Snapshot of keyword rule changes to track how filtering evolves.
+- Tableau dashboard on `fct_article_selection` (articles per feed and section, delivery history).
+- LLM-based relevance scoring as a second filter after the Inoreader rules.

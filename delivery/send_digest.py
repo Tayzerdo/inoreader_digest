@@ -35,7 +35,7 @@ def now_utc() -> datetime:
 def fetch_pending(conn) -> list[dict]:
     cur = conn.execute("""
         SELECT p.cod_article_id, p.dsc_section_name, p.dsc_title, p.dsc_feed_name,
-               p.dsc_article_url, p.dsc_content_text, p.dsc_matched_keywords,
+               p.dsc_article_url, p.dsc_content_text,
                p.dtm_window_start, p.dtm_window_end, s.summary
         FROM main.mart_digest_pending AS p
         LEFT JOIN raw.article_summaries AS s
@@ -92,7 +92,6 @@ def main() -> None:
             sections.setdefault(row["dsc_section_name"], []).append({
                 "title": row["dsc_title"], "source": row["dsc_feed_name"],
                 "url": row["dsc_article_url"], "summary": summary,
-                "keywords": row["dsc_matched_keywords"],
             })
 
         period = (pending[0]["dtm_window_start"], pending[0]["dtm_window_end"])

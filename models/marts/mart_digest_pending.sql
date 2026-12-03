@@ -7,8 +7,7 @@
 WITH selection AS (
 
     SELECT *
-    FROM {{ ref('int_article_selection') }}
-    WHERE is_selected
+    FROM {{ ref('int_article_sections') }}
 
 ), deliveries AS (
 
@@ -53,7 +52,7 @@ WITH selection AS (
         *,
         row_number() OVER (
             PARTITION BY dsc_section_name
-            ORDER BY num_include_hits DESC, coalesce(dtm_published, dtm_crawled) DESC
+            ORDER BY coalesce(dtm_published, dtm_crawled) DESC
         ) AS num_section_rank
     FROM candidates
 
@@ -68,7 +67,6 @@ SELECT
     dsc_feed_name,
     dsc_article_url,
     dsc_content_text,
-    dsc_matched_keywords,
     dtm_published,
     dtm_window_start,
     dtm_window_end

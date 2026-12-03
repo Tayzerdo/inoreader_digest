@@ -131,13 +131,6 @@ class InoreaderClient:
             })
         return out
 
-    def list_streams(self) -> list[tuple[str, str]]:
-        """(stream_id, kind) for every folder, tag and subscribed feed in the account."""
-        out = [(t["stream_id"], t["type"]) for t in self.list_tags()]
-        for s in self.subscriptions():
-            out.append((s.get("id", ""), f"feed: {s.get('title', '')}"))
-        return out
-
     def stream_items(self, stream_id: str, since_epoch: int, max_items: int = 500) -> list[dict]:
         """All items in a stream (feed, folder or tag) newer than `since_epoch`."""
         url = f"{BASE_URL}/reader/api/0/stream/contents/{quote(stream_id, safe='')}"

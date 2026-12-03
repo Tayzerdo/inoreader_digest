@@ -18,7 +18,7 @@ def render(
     title: str,
     period: tuple[datetime | None, datetime | None] = (None, None),
 ) -> tuple[str, str]:
-    """`sections` maps section name -> list of {title, source, url, summary, keywords}."""
+    """`sections` maps section name -> list of {title, source, url, summary}."""
     when = format_period(*period)
     total = sum(len(v) for v in sections.values())
     e = html.escape
@@ -38,8 +38,6 @@ def render(
         for a in items:
             url = e(a["url"] or "", quote=True)
             meta = a["source"] or ""
-            if a.get("keywords"):
-                meta += f" · matched: {a['keywords']}"
             text += [f"- {a['title']} ({meta})", f"  {a['summary']}", f"  {a['url']}", ""]
             parts.append(
                 "<div style='margin:16px 0'>"
