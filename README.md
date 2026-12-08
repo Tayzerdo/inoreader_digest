@@ -139,7 +139,28 @@ gh secret set GH_SECRETS_PAT --repo <your-user>/inoreader_digest   # paste the t
 
 `GH_SECRETS_PAT` is a fine-grained personal access token limited to this repository with **Secrets: read and write**. Inoreader rotates the refresh token on use; this lets the workflow save the new one back to the `INOREADER_REFRESH_TOKEN` secret. Without it, the stored token can go stale after a run.
 
-Then: **Actions → Inoreader digest (Mon/Wed/Fri) → Run workflow** with *dry_run* ticked, and download the `digest-preview` artifact. After that it runs every Monday, Wednesday and Friday at 07:17 Lisbon time all year (the schedule uses `timezone: "Europe/Lisbon"`, so daylight saving is handled automatically). GitHub's scheduler is best-effort and sometimes skips runs, so a backup run at 09:47 sends the email only if nothing succeeded earlier that day.
+Then: **Actions → Inoreader digest (Mon/Wed/Fri) → Run workflow** with *dry_run* ticked, and download the `digest-preview` artifact.
+
+### Reliable 07:17 start (cron-job.org)
+
+GitHub's own `schedule` trigger is best-effort: in practice it started this workflow 9 to 14 hours late, or not at all. So the digest is started by **[cron-job.org](https://cron-job.org)** (free), which calls GitHub's API at 07:17 Lisbon time. The workflow's own cron entries (07:17 and 09:47, `timezone: "Europe/Lisbon"`) stay as a backup. A scheduled run first checks whether a run already succeeded that day (Lisbon date) and skips if so, so you never get two emails.
+
+1. **GitHub token.** Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to this repository, with **Actions: Read and write**. Use a separate token from `GH_SECRETS_PAT`, so each has only the permission it needs.
+2. **Cron job.** On cron-job.org, create a cronjob:
+
+   | Field | Value |
+   |---|---|
+   | URL | `https://api.github.com/repos/<your-user>/inoreader_digest/actions/workflows/digest.yml/dispatches` |
+   | Schedule | Custom: Mon, Wed, Fri at 07:17 |
+   | Advanced → Time zone | `Europe/Lisbon` |
+   | Advanced → Request method | `POST` |
+   | Headers | `Authorization: Bearer <token>`<br>`Accept: application/vnd.github+json`<br>`Content-Type: application/json` |
+   | Request body | `{"ref":"main"}` |
+
+   Leave *Requires HTTP authentication* off (the token goes in the header). Turning on failure notifications is worth it.
+3. **Test run.** `204 No Content` means GitHub accepted it, and a new run appears under **Actions**. Otherwise: `401` means the token or the `Bearer ` prefix is wrong, `403` means the token lacks *Actions: Read and write*, `404` means a typo in the URL or the token can't see the repo, and `422` means the body is not exactly `{"ref":"main"}`.
+
+**When the token expires**, create a new one and paste it into the `Authorization` header. Until then, the late GitHub schedule still sends the email, just hours later.
 
 Optional repository variables: `SUMMARY_LANGUAGE` (e.g. `Portuguese`), `SMTP_HOST`, `SMTP_PORT`.
 
